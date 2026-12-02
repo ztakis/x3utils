@@ -160,6 +160,7 @@ class FwVersionMatrix {
       '1.6.2',
       '1.6.3',
       '1.6.4',
+      '1.6.6',
     ], // all verified; list incomplete
     'g3/MCU': [
       '1.3.15',
@@ -167,6 +168,7 @@ class FwVersionMatrix {
       '1.4.12',
       '1.5.0',
       '1.5.7',
+      '1.6.0',
     ], // verified; incomplete
     'f3/VCU': [
       '1.5.4',
