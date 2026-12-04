@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:x3utils_flutter/engine/extra_backup_metadata.dart';
+import 'package:x3utils_flutter/engine/ninebot_tea.dart';
 import 'package:x3utils_flutter/engine/sram_identity.dart';
 
 /// Builds a record shaped like the real ones measured on hardware: marker byte
@@ -243,6 +245,76 @@ void main() {
     final result = SramIdentityParser.parse(bytes);
 
     expect(result.verdict, SramIdentityVerdict.notFound);
+  });
+
+  group('ZP key slot', () {
+    // Synthetic value — never a real device key.
+    final key = List<int>.generate(16, (i) => 0x41 + i);
+
+    void putSlot(Uint8List bytes, int keyOffset, List<int> value) {
+      final h = keyOffset - 12;
+      bytes.setRange(h, h + 12, [
+        0x5a,
+        0x50,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0x60,
+        0xe4,
+        0,
+        0,
+      ]);
+      bytes.setRange(keyOffset, keyOffset + 16, value);
+    }
+
+    test('finds every slot behind the header, wherever it sits', () {
+      final bytes = Uint8List(kAt32f415SramLength);
+      putSlot(bytes, 0x14c8, List<int>.filled(16, 0));
+      putSlot(bytes, 0x20d8, key);
+
+      final slots = SramKeySlotParser.find(bytes);
+
+      expect(slots.map((s) => s.offset), [0x14c8, 0x20d8]);
+      expect(slots.last.bytes, key);
+    });
+
+    test('a non-zero byte inside the header rejects it', () {
+      final bytes = Uint8List(kAt32f415SramLength);
+      putSlot(bytes, 0x20d8, key);
+      bytes[0x20d8 - 12 + 4] = 0x01;
+
+      expect(SramKeySlotParser.find(bytes), isEmpty);
+    });
+
+    test('classifies a slot without flash', () {
+      SramKeySlotClass classOf(List<int> v) => SramKeySlot(0, v).slotClass;
+      expect(classOf(NinebotTea.defaultKey), SramKeySlotClass.defaultShuKey);
+      expect(classOf(List<int>.filled(16, 0xff)), SramKeySlotClass.fill);
+      expect(classOf([1, ...List<int>.filled(15, 0)]), SramKeySlotClass.fill);
+      expect(classOf(key), SramKeySlotClass.candidate);
+    });
+
+    test('no snapshot means no slots', () {
+      expect(SramKeySlotParser.find(null), isEmpty);
+    });
+
+    test('flash cross-check names the field, never a blank one', () {
+      final flash = Uint8List(0x20000)..fillRange(0, 0x20000, 0xff);
+      expect(ExtraBackupMetadata.flashKeyMatch(key, flash), 'none');
+      // A blank flash field must not "match" a blank RAM slot.
+      expect(
+        ExtraBackupMetadata.flashKeyMatch(List<int>.filled(16, 0xff), flash),
+        'none',
+      );
+      flash.setRange(0x1420, 0x1430, key);
+      expect(ExtraBackupMetadata.flashKeyMatch(key, flash), 'tea0x1420');
+      flash.fillRange(0x1420, 0x1430, 0xff);
+      flash.setRange(0x1440, 0x1450, key);
+      expect(ExtraBackupMetadata.flashKeyMatch(key, flash), 'xtea0x1440');
+    });
   });
 
   test('keeps G3 Plus separate and decodes its known region code', () {

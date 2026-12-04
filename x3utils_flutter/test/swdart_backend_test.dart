@@ -1870,10 +1870,11 @@ void main() {
       expect(firmware['modelSource'], 'operatorDeclared');
       expect(firmware['mcuModelUserProvided'], isTrue);
       expect(firmware['version'], '1.5.7');
-      // Flash-derived SN/MN belongs in rom.identity; the RAM section still
-      // emits no SN/MN, pending a cross-check against fresh RAM dumps.
+      // RAM emits everything it decodes so each value can be cross-checked
+      // against rom.identity.
       final ram = extra['ram'] as Map;
-      expect(ram.containsKey('controllerSnMnCandidates'), isFalse);
+      expect(ram.containsKey('controllerSnMnCandidates'), isTrue);
+      expect(ram['zpKeySlots'], isA<List>());
       final identity = (extra['rom'] as Map)['identity'] as Map;
       expect(identity['scooterSerial'], isNull);
       expect(identity.containsKey('controllerSnMn'), isTrue);

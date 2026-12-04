@@ -1,5 +1,6 @@
 import 'device_spec.dart';
 import 'fw_version.dart';
+import 'ninebot_tea.dart';
 
 const int kSramBase = 0x20000000;
 const int kAt32f415SramLength = 32 * 1024;
@@ -308,6 +309,91 @@ class SramIdentityParser {
     final patch = encoded & 0xf;
     if (major == 0) return null;
     return FwVersion(major, minor, patch);
+  }
+}
+
+/// A 16-byte value the running firmware keeps behind a `ZP` header in SRAM.
+///
+/// Measured 2026-12-04 across VCU 1.4.15 / 1.5.4 / 1.5.5 / 1.5.9 / 1.6.4 and
+/// MCU 1.5.0 / 1.5.2 / 1.6.0: whenever flash held a real key, one of these
+/// slots carried it byte-for-byte — the TEA key at 0x1420 on older builds, the
+/// XTEA key at 0x1440 on newer ones. The slot address moves per build; the
+/// header does not, so it is the anchor.
+///
+/// A dump usually holds TWO such headers and only one carried the key; what
+/// the other holds is not understood. Every slot is reported and none is
+/// chosen — with no flash to compare against (a read-protected controller)
+/// there is nothing to choose by.
+class SramKeySlot {
+  const SramKeySlot(this.offset, this.bytes);
+
+  /// SRAM offset of the 16 value bytes (the header sits 12 bytes before).
+  final int offset;
+  final List<int> bytes;
+
+  /// What the slot holds, decided WITHOUT flash — the only judgement possible
+  /// on a read-protected board.
+  SramKeySlotClass get slotClass {
+    if (_equals(bytes, NinebotTea.defaultKey)) {
+      return SramKeySlotClass.defaultShuKey;
+    }
+    if (bytes.toSet().length <= 2) return SramKeySlotClass.fill;
+    return SramKeySlotClass.candidate;
+  }
+
+  static bool _equals(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+enum SramKeySlotClass {
+  /// The public default SHU key. On a FAP board this means the board was not
+  /// relocked (or never had its own key): there is no original key to recover.
+  defaultShuKey,
+
+  /// At most two distinct byte values — erased (FF), zeroed, or a small value
+  /// such as `01 00 …` (measured in the lower slot on VCU 1.5.5). Not a key.
+  fill,
+
+  /// Neither of the above. Measured 2026-12-04: whenever flash held a real
+  /// key, the higher ZP slot was exactly it. Still unproven per capture
+  /// without a second source.
+  candidate,
+}
+
+class SramKeySlotParser {
+  const SramKeySlotParser._();
+
+  static const _headerLength = 12;
+  static const _keyLength = 16;
+
+  /// Header: `5A 50` ("ZP"), six zero bytes, one varying halfword, `00 00`.
+  static List<SramKeySlot> find(List<int>? bytes) {
+    if (bytes == null) return const [];
+    final slots = <SramKeySlot>[];
+    for (var i = 0; i + _headerLength + _keyLength <= bytes.length; i++) {
+      if (bytes[i] != 0x5a || bytes[i + 1] != 0x50) continue;
+      var zeros = true;
+      for (final z in const [2, 3, 4, 5, 6, 7, 10, 11]) {
+        if (bytes[i + z] != 0) {
+          zeros = false;
+          break;
+        }
+      }
+      if (!zeros) continue;
+      final start = i + _headerLength;
+      slots.add(
+        SramKeySlot(
+          start,
+          List<int>.unmodifiable(bytes.sublist(start, start + _keyLength)),
+        ),
+      );
+    }
+    return slots;
   }
 }
 

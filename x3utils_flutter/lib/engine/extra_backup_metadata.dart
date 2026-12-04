@@ -322,7 +322,7 @@ class ExtraBackupMetadata {
       },
       // SRAM-derived facts. Anchored by runtime-table markers, not fixed
       // offsets; the decoder is work in progress, so treat as softer than rom.
-      'ram': _runtimeMap(sram),
+      'ram': _runtimeMap(sram, sramBytes, flash: firstRead),
       'findings': findings,
       'captureVerdict': differenceCount == 0 && findings.isEmpty
           ? 'complete'
@@ -388,7 +388,7 @@ class ExtraBackupMetadata {
       'protection': _protectionMap(hardware, null),
       // No flash was read, so there is no ROM evidence at all.
       'rom': null,
-      'ram': _runtimeMap(sram),
+      'ram': _runtimeMap(sram, sramBytes),
       'findings': findings,
       'captureVerdict': 'protectedNoBackup',
     };
@@ -455,7 +455,7 @@ class ExtraBackupMetadata {
       'protection': _protectionMap(hardware, flashWords),
       // The flash read back empty (blank/masked), so no ROM firmware facts.
       'rom': null,
-      'ram': _runtimeMap(sram),
+      'ram': _runtimeMap(sram, sramBytes),
       'findings': findings,
       'captureVerdict': 'chipFindingNoBackup',
     };
@@ -498,12 +498,14 @@ class ExtraBackupMetadata {
     };
   }
 
-  static Map<String, Object?> _runtimeMap(SramIdentityResult sram) {
+  static Map<String, Object?> _runtimeMap(
+    SramIdentityResult sram,
+    List<int>? sramBytes, {
+    List<int>? flash,
+  }) {
     final runtime = sram.identity;
-    // Deliberately lean: model-from-serial (redundant with the ROM banner),
-    // region (not a designed/validated feature), and SN/MN candidates
-    // (low-value) are NOT emitted. The SramIdentity class still carries them
-    // for internal use; they just do not belong in this record.
+    // Everything the parser decodes is emitted, so each RAM value can be
+    // cross-checked against its ROM counterpart.
     return <String, Object?>{
       'verdict': sram.verdict.name,
       'reason': sram.reason.isEmpty ? null : sram.reason,
@@ -511,14 +513,67 @@ class ExtraBackupMetadata {
       'version': runtime?.version?.toString(),
       'tableOffsets': runtime?.tableOffsets.map(_hexOffset).toList(),
       'scooterSerial': runtime?.serial,
+      'serialModel': runtime?.serialModel,
+      'regionCode': runtime?.regionCode,
+      'regionLabel': runtime?.regionLabel,
+      'controllerSnMnCandidates': runtime?.controllerSnMnCandidates,
       // The VALUE is carried, not just a match-state: on a read-protected
       // controller `rom` is null and this is the only board identity that
       // exists. The state says how far to trust it — `generic` is a firmware
       // constant, `conflict` means the tables disagreed and none was chosen.
       'boardSnMn': runtime?.boardSnMn,
       'boardSnMnState': runtime?.boardSnMnState.name,
+      // Found by header, not by the runtime tables, so reported even when
+      // `verdict` is notFound. Null only when no SRAM snapshot exists.
+      'zpKeySlots': sramBytes == null
+          ? null
+          : [
+              for (final slot in SramKeySlotParser.find(sramBytes))
+                <String, Object?>{
+                  'offset': _hexOffset(slot.offset),
+                  'class': slot.slotClass.name,
+                  'key': _hexBytes(slot.bytes),
+                  'keyAscii': _asciiOrNull(slot.bytes),
+                  'flashMatch': flash == null
+                      ? null
+                      : flashKeyMatch(slot.bytes, flash),
+                },
+            ],
     };
   }
+
+  /// Which flash key field a RAM slot equals: `tea0x1420`, `xtea0x1440`, or
+  /// `none`. A field of 16 identical bytes (blank 0xFF, cleared 0x00) is never
+  /// a match: it would "match" any filler run and prove nothing.
+  static String flashKeyMatch(List<int> slot, List<int> flash) {
+    for (final (field, name) in const [
+      (0x1420, 'tea0x1420'),
+      (0x1440, 'xtea0x1440'),
+    ]) {
+      if (flash.length < field + 16) continue;
+      final key = flash.sublist(field, field + 16);
+      if (key.toSet().length == 1) continue;
+      var equal = true;
+      for (var i = 0; i < 16; i++) {
+        if (key[i] != slot[i]) {
+          equal = false;
+          break;
+        }
+      }
+      if (equal) return name;
+    }
+    return 'none';
+  }
+
+  static String _hexBytes(List<int> bytes) => bytes
+      .map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join()
+      .toUpperCase();
+
+  static String? _asciiOrNull(List<int> bytes) =>
+      bytes.every((b) => b >= 0x20 && b <= 0x7e)
+      ? String.fromCharCodes(bytes)
+      : null;
 
   static String write(String dumpPath, Map<String, Object?> metadata) {
     final sidecar = sidecarPath(dumpPath);
