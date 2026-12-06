@@ -407,6 +407,11 @@ class Probe {
     } catch (_) {}
   }
 
+  /// Diagnostic tools only (tool/race_step_capture.dart): the attached core
+  /// and raw probe, for running the firmware in slices after an attach.
+  CortexM get core => _c;
+  DebugProbe get debugProbe => _p;
+
   CortexM get _c {
     final core = _core;
     if (core == null) throw SwdException('not connected');
