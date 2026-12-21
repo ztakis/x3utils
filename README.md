@@ -7,7 +7,7 @@
 
 - **[GUI v2.2.0](https://github.com/ztakis/x3utils/releases/tag/gui-v2.2.0)** — latest build for Windows, Linux and macOS plus arm64 Android APK.
 - **[CLI v1.8.3](https://github.com/ztakis/x3utils/releases/tag/v1.8.3)** — terminal scripts for Windows, Linux and macOS.
-- **[x3tools](https://github.com/ztakis/x3tools)** — pre-releases & other tools.
+<!--- **[x3tools](https://github.com/ztakis/x3tools)** — pre-releases & other tools. -->
 
 ### Web App
 
