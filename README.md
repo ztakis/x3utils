@@ -33,7 +33,7 @@ WebUSB requires Chrome or Edge. Firefox and Safari are unsupported, and no iPhon
 
 ## What This Tool Does
 
-x3utils talks to the scooter VCU over ST-LINK / SWD. It makes full firmware backups, flashes firmware, runs SHU-compatible patch flashing, and checks or rescues a locked chip.
+x3utils talks to the scooter VCU over ST-LINK / SWD. It makes full firmware backups, flashes firmware and checks or rescues a locked chip.
 The desktop GUI covers Windows, Linux and macOS. Web and Android provide direct ST-LINK subsets, while the CLI scripts offer the desktop workflow from a terminal.
 > [!WARNING]
 > This tool talks directly to the scooter VCU. A bad connection, wrong file, or interrupted flash can leave the controller unusable until recovered. Always make a full dump first and keep the backup somewhere safe.
