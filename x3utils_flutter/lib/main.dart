@@ -4553,14 +4553,16 @@ Future<bool?> _showShuCompatWarning(BuildContext context) {
             ),
             const SizedBox(height: 8),
             const Text(
-              'SHU compat cannot be used with recent VCU firmware.\n\n'
+              'SHU compat cannot be used with recent firmware.\n\n'
               'Only continue if your installed firmware is older than:\n\n'
               'F3 VCU — 1.6.3\n'
+              'F3 MCU — 1.6.0\n'
               'G3 VCU — 1.6.3\n'
-              'G3 MCU — 1.5.9\n'
+              'G3 MCU — 1.6.0\n'
               'ZT3 VCU — 1.5.9\n'
               'ZT3 MCU — 1.6.0\n'
-              'GT3 VCU — 1.7.2 — for reference only:\n'
+              'GT3 VCU — 1.7.2 — for reference only\n'
+              'GT3 MCU — 1.9.3 — for reference only:\n'
               'x3utils does not support SHU compatible on GT3 at any version',
               style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.dim),
             ),

@@ -161,6 +161,9 @@ class FwVersionMatrix {
       '1.6.3',
       '1.6.4',
       '1.6.6',
+      // 2.x is the Dutch (NL) line, see [blacklist].
+      '2.1.7',
+      '2.1.8',
     ], // all verified; list incomplete
     'g3/MCU': [
       '1.3.15',
@@ -179,21 +182,53 @@ class FwVersionMatrix {
       '1.6.0',
       '1.6.1',
       '1.6.2',
+      '1.6.3',
+      '1.6.4',
+      '1.6.5',
     ], // verified; incomplete
-    'f3/MCU': ['1.4.1', '1.4.5', '1.4.12', '1.5.0'], // verified; incomplete
-    'gt3/VCU': ['1.5.8'], // verified; GT3 is refused at the banner regardless
-    'gt3/MCU': ['1.8.4'], // verified; incomplete
+    'f3/MCU': [
+      '1.4.1',
+      '1.4.5',
+      '1.4.12',
+      '1.5.0',
+      '1.6.0',
+    ], // verified; incomplete
+    // GT3 is refused by model regardless; these rows only name the build.
+    'gt3/VCU': [
+      '1.5.8',
+      '1.7.0',
+      '1.7.2',
+      '1.7.4',
+      '1.7.6',
+    ], // verified; incomplete
+    'gt3/MCU': ['1.8.4', '1.8.11', '1.9.3'], // verified; incomplete
   };
 
-  /// Versions SHU compat must refuse, enumerated from the ceilings in the
-  /// compat warning. Never express these as "this version and newer": a numeric
+  /// Versions SHU compat must refuse: the first XTEA release of each line, plus
+  /// the G3 VCU 2.x line.
+  ///
+  /// The XTEA rows match real images: from these versions on the 0x1440 field
+  /// exists and the TEA delta constant is gone; every earlier image held has
+  /// neither change.
+  ///
+  /// G3 VCU 2.x is a different case: it still has the TEA layout. It is the
+  /// Dutch (NL) line, scooter serial prefix `1CGNF`, published for the
+  /// `g3_VCU_AT32_EXT_FLASH` board. It is believed to stage updates in external
+  /// SPI flash (not fully confirmed), so it is refused as different hardware.
+  /// Its banner is `SCOOTER_VCU_xG3N`, not `xxG3`, so the banner gate already
+  /// stops it before any version work; these rows are the second barrier.
+  ///
+  /// GT3 moved to XTEA at VCU 1.7.2 / MCU 1.9.3, but has no row here because
+  /// [unsupportedModels] refuses it at every version.
+  ///
+  /// Never express these as "this version and newer": a numeric
   /// range matches the ubiquitous decoy constants and would refuse everything.
   /// A newer release that is not listed here is also absent from [known], so it
   /// resolves to [FwVerdict.unknown] and is handled by the caller's policy.
   static const blacklist = <String, List<String>>{
     'zt3/VCU': ['1.5.9'],
     'zt3/MCU': ['1.6.0'],
-    'g3/VCU': ['1.6.3'],
+    'g3/VCU': ['1.6.3', '2.1.7', '2.1.8'],
     'g3/MCU': ['1.6.0'],
     'f3/VCU': ['1.6.3'],
     'f3/MCU': ['1.6.0'],

@@ -1615,9 +1615,11 @@ ZP          59028 payload / 59032 encoded (readable)'''
 
     expect(find.text('ATTENTION'), findsOneWidget);
     expect(find.textContaining('F3 VCU — 1.6.3'), findsOneWidget);
+    expect(find.textContaining('F3 MCU — 1.6.0'), findsOneWidget);
     expect(find.textContaining('G3 VCU — 1.6.3'), findsOneWidget);
-    expect(find.textContaining('G3 MCU — 1.5.9'), findsOneWidget);
+    expect(find.textContaining('G3 MCU — 1.6.0'), findsOneWidget);
     expect(find.textContaining('GT3 VCU — 1.7.2'), findsOneWidget);
+    expect(find.textContaining('GT3 MCU — 1.9.3'), findsOneWidget);
     expect(find.textContaining('ZT3 VCU — 1.5.9'), findsOneWidget);
     expect(find.textContaining('ZT3 MCU — 1.6.0'), findsOneWidget);
     expect(find.text('I understand — continue (5s)'), findsOneWidget);
