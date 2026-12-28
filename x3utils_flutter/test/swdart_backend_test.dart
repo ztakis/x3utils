@@ -1897,8 +1897,8 @@ void main() {
       final events = <String>[];
       final backup = _identifiedImage();
       final incoming = _identifiedSlotImage();
-      final firmware = File(p.join(root.path, 'slot0.bin'))
-        ..writeAsBytesSync(incoming);
+      final package = File(p.join(root.path, 'slot0.zip'))
+        ..writeAsBytesSync(_slotZip32(incoming, model: 'g3'));
       final session = _FakeSession(bytes: backup, events: events);
       final controller = AppController(
         backend: SwdartBackend(sessionFactory: () => session),
@@ -1909,7 +1909,10 @@ void main() {
       controller.setSecondCopy(false);
       controller.selectAction('flash_backup');
       controller.setFlashScope(FlashScope.slot0);
-      expect(controller.selectFirmwareBin(firmware.path).ok, isTrue);
+      expect(
+        (await controller.loadSlotFirmwareFromZip(package.path)).ok,
+        isTrue,
+      );
 
       await controller.start();
 
@@ -2782,6 +2785,46 @@ void main() {
       expect(controller.sub, contains('Incompatible firmware can brick'));
     },
   );
+
+  test('guarded slot 0 refuses a bare .bin on web and Android', () async {
+    for (final android in [false, true]) {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'defaultAutoRetry': 0,
+      });
+      final events = <String>[];
+      final session = _FakeSession(bytes: _identifiedImage(), events: events);
+      final controller = AppController(
+        backend: SwdartBackend(sessionFactory: () => session),
+        browserMode: !android,
+        androidMode: android,
+        backupDownloader: (_, _) async {},
+        androidBackupPublisher: (_, _) async => 'unused',
+      );
+      addTearDown(controller.dispose);
+      await Future<void>.delayed(Duration.zero);
+
+      controller.selectAction('flash_backup');
+      final slot = _identifiedSlotImage();
+      expect(
+        controller.selectFirmwareBytes('slot.bin', slot).message,
+        'This is a slot 0 file. Select Slot 0 and choose its .zip.',
+      );
+
+      controller.setFlashScope(FlashScope.slot0);
+      final refused = controller.selectFirmwareBytes('slot.bin', slot);
+      expect(refused.ok, isFalse);
+      expect(refused.message, AppController.slotPackageMessage);
+      expect(controller.firmwarePath, isNull);
+
+      // Bytes armed without the package loader never reach the probe.
+      controller.setFirmwareRawBytes('slot.bin', slot);
+      await controller.start();
+      expect(controller.stage, StageState.fail);
+      expect(controller.sub, AppController.slotPackageMessage);
+      expect(events, isEmpty);
+      expect(session.programBytes, isNull);
+    }
+  });
 
   test(
     'browser slot-0 selection and Flash Only refresh use slot rules',

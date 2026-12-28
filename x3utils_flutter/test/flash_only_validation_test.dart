@@ -755,6 +755,46 @@ void main() {
     }
   });
 
+  test('Backup + Flash slot 0 takes packages only; Flash Only takes both', () {
+    SharedPreferences.setMockInitialValues({});
+    final temp = Directory.systemTemp.createTempSync('x3utils_slot_zip_only_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final slot = File(p.join(temp.path, 'g3-VCU.bin'))
+      ..writeAsBytesSync(_payloadWithBanner('SCOOTER_VCU_xxG3'));
+    final unknown = File(p.join(temp.path, 'unknown.bin'))
+      ..writeAsBytesSync(List<int>.generate(4096, (i) => i % 251));
+    final controller = AppController();
+    addTearDown(controller.dispose);
+
+    controller.selectAction('flash_backup');
+    expect(controller.slotNeedsPackage, isFalse);
+    expect(
+      controller.selectFirmwareBin(slot.path).message,
+      'This is a slot 0 file. Select Slot 0 and choose its .zip.',
+    );
+    expect(
+      controller.selectFirmwareBin(unknown.path).message,
+      contains('Invalid size'),
+    );
+
+    controller.setFlashScope(FlashScope.slot0);
+    expect(controller.slotNeedsPackage, isTrue);
+    expect(controller.heroMessage, AppController.slotPackageMessage);
+    final refused = controller.selectFirmwareBin(slot.path);
+    expect(refused.ok, isFalse);
+    expect(refused.message, AppController.slotPackageMessage);
+    expect(controller.firmwarePath, isNull);
+
+    controller.selectAction('flash_only');
+    expect(
+      controller.selectFirmwareBin(slot.path).message,
+      contains('Invalid size'),
+    );
+    controller.setFlashScope(FlashScope.slot0);
+    expect(controller.slotNeedsPackage, isFalse);
+    expect(controller.selectFirmwareBin(slot.path).ok, isTrue);
+  });
+
   test('retired flash_slot0 is hidden from the rail but still wired', () {
     SharedPreferences.setMockInitialValues({});
     final controller = AppController();

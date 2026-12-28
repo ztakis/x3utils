@@ -923,6 +923,13 @@ class AppController extends ChangeNotifier {
       actionId == 'flash_slot0' ||
       (hasFlashScope && flashScope == FlashScope.slot0);
 
+  /// Guarded slot-0 flashing takes zip3 / zip3.2 packages only. A bare slot
+  /// `.bin` has no checksum and no declared identity, so nothing shows that it
+  /// is complete. Flash Only stays open to both: the operator owns that risk.
+  bool get slotNeedsPackage => isSlotAction && actionId != 'flash_only';
+
+  static const slotPackageMessage = 'Choose a VCU/MCU zip3 or zip3.2 package.';
+
   String? get firmwarePath => _firmwareSelected;
   Uint8List? get firmwareBytes => _firmwareSelectedBytes;
   String? get _firmwareDigest => _firmwareSelectedDigest;
@@ -1170,6 +1177,7 @@ class AppController extends ChangeNotifier {
         return 'Any firmware .bin or zip3 package. Nothing is written or '
             'checked for flashing.';
       }
+      if (slotNeedsPackage) return slotPackageMessage;
       if (isSlotAction) {
         return 'Choose a slot-sized .bin or zip3 package below.';
       }
@@ -1336,13 +1344,18 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       return FirmwareCheck.fail('Invalid file type. Only .bin is allowed.');
     }
+    if (slotNeedsPackage) {
+      _clearFirmwareSelection();
+      notifyListeners();
+      return FirmwareCheck.fail(slotPackageMessage);
+    }
     final structural = slot0
         ? Firmware.validateSlotBytes(bytes)
         : Firmware.validateFullImageBytes(bytes);
     if (!structural.ok) {
       _clearFirmwareSelection();
       notifyListeners();
-      return structural;
+      return _slotFileInFullImage(bytes) ?? structural;
     }
     final identity = DeviceSpec.checkIncomingBin(
       bytes,
@@ -1365,6 +1378,21 @@ class AppController extends ChangeNotifier {
     _firmwareInspection = inspection;
     notifyListeners();
     return FirmwareCheck.valid;
+  }
+
+  /// A slot payload picked in Backup + Flash's Full image scope: point at the
+  /// right scope and file instead of reporting a bare size mismatch. Null when
+  /// [bytes] is anything else.
+  FirmwareCheck? _slotFileInFullImage(List<int> bytes) {
+    if (actionId != 'flash_backup' ||
+        isSlotAction ||
+        bytes.length == Firmware.expectedSize ||
+        !DeviceSpec.describeBin(bytes, slotBin: true).bannerSupported) {
+      return null;
+    }
+    return FirmwareCheck.fail(
+      'This is a slot 0 file. Select Slot 0 and choose its .zip.',
+    );
   }
 
   void _clearFirmwareSelection() {
@@ -1419,6 +1447,10 @@ class AppController extends ChangeNotifier {
         'Choose Slice or Pack before selecting a .bin.',
       );
     }
+    if (slotNeedsPackage) {
+      setFirmware(null);
+      return FirmwareCheck.fail(slotPackageMessage);
+    }
     final FirmwareCheck check;
     if (sliceZip3) {
       check = Firmware.validateLocalBin(path, requireSize: true);
@@ -1439,6 +1471,10 @@ class AppController extends ChangeNotifier {
       // A rejected pick leaves no confirmed-good selection for this kind —
       // clear it so Start doesn't stay lit on a stale/invalid file.
       setFirmware(null);
+      if (actionId == 'flash_backup' &&
+          Firmware.validate(path, requireSize: false).ok) {
+        return _slotFileInFullImage(File(path).readAsBytesSync()) ?? check;
+      }
       return check;
     }
     final bytes = File(path).readAsBytesSync();
@@ -3974,6 +4010,12 @@ class AppController extends ChangeNotifier {
     required bool backup,
     required bool slot0,
   }) async {
+    // Only the package loader records a claim, so this holds however the
+    // selection was made.
+    if (slotNeedsPackage && _firmwareInspection?.packageClaim == null) {
+      _setInputFailure('No package', 'Choose a package', slotPackageMessage);
+      return;
+    }
     if (_browserMode || _androidMode) {
       await _runMemoryBackedFlash(guided, backup: backup, slot0: slot0);
       return;

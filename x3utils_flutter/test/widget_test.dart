@@ -184,7 +184,9 @@ Future<void> _expectCompactPicker(
 
   controller.setFlashScope(FlashScope.slot0);
   await tester.pump();
-  expect(find.text('Choose .bin / .zip'), findsOneWidget);
+  // Guarded slot 0 takes packages only.
+  expect(find.text('Choose .zip'), findsOneWidget);
+  expect(find.text('Choose .bin / .zip'), findsNothing);
   expect(tester.takeException(), isNull);
 }
 

@@ -373,8 +373,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return;
     }
-    // Slot 0 has ONE picker for both kinds: a .zip goes through the package
-    // loader, a .bin through the normal slot validator.
+    // Guarded slot 0 takes packages only.
+    if (c.slotNeedsPackage) return _pickFirmwareZip();
+    // Flash Only slot 0 has ONE picker for both kinds: a .zip goes through the
+    // package loader, a .bin through the normal slot validator.
     final combined = c.isSlotAction;
     final group = XTypeGroup(
       label: combined ? 'firmware or zip3 package' : 'firmware',
@@ -5397,6 +5399,8 @@ class _FirmwareBar extends StatelessWidget {
     // appeared or vanished with a system setting. Desktop keeps the wording.
     final hint = has || phone
         ? null
+        : c.slotNeedsPackage
+        ? AppController.slotPackageMessage
         : slot0
         ? 'Choose a slot-sized .bin or import a VCU/MCU zip3 or zip3.2 package.'
         : 'zip3 and zip3.2 packages contain slot firmware — select Slot 0 only.';
@@ -5453,7 +5457,7 @@ class _FirmwareBar extends StatelessWidget {
                   key: const ValueKey('firmware-pick-bin'),
                   child: _PillButton(
                     label: 'Choose .bin',
-                    onTap: () => onPick(),
+                    onTap: c.slotNeedsPackage ? null : () => onPick(),
                     bg: AppColors.line,
                     fg: AppColors.txt,
                     border: AppColors.line2,
@@ -5498,6 +5502,8 @@ class _FirmwareBar extends StatelessWidget {
     final has = name != null;
     final label = has
         ? 'Change'
+        : c.slotNeedsPackage
+        ? 'Choose .zip'
         : c.actionId == 'file_info' || c.isSlotAction
         ? 'Choose .bin / .zip'
         : 'Choose .bin';
